@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة نتائج الامتحانات</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f7f9fa;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            background-color: #fff;
+            padding: 30px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+            width: 100%;
+            max-width: 480px;
+            box-sizing: border-box;
+        }
+        .ministry-title {
+            font-size: 14px;
+            color: #95a5a6;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        h2 {
+            margin: 0 0 25px 0;
+            color: #2c3e50;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: 85%;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 16px;
+            background-color: #fafafa;
+            transition: border 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: #27ae60;
+            outline: none;
+        }
+        button {
+            background-color: #219653;
+            color: white;
+            padding: 12px 35px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 30px;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background-color: #1a7a43;
+        }
+        
+        /* ستايل الجدول الموحد والمطابق للصورة */
+        .result-wrapper {
+            display: none; /* مخفي في البداية */
+            width: 100%;
+            border: 1px solid #eef2f5;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.02);
+        }
+        
+        .main-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 15px;
+        }
+        
+        .main-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid #f1f5f8;
+            text-align: right;
+        }
+        
+        /* عمود الدرجات يكون على اليسار ومحاذاته لليمين أو السنتر حسب الرغبة */
+        .main-table td:first-child {
+            text-align: center;
+            font-weight: bold;
+            width: 30%;
+        }
+        
+        /* خط رأسي فاصل بين المادة والدرجة تماماً كالصورة */
+        .border-sep td:first-child {
+            border-right: 2px solid #2fadde;
+        }
+
+        .label-cell {
+            color: #7f8c8d;
+            background-color: #fcfdfe;
+            width: 30%;
+        }
+        
+        .value-cell {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        /* العناوين الزرقاء المميزة في الصورة */
+        .section-header {
+            background-color: #edf7fc;
+            color: #2c3e50;
+            font-weight: bold;
+            text-align: center !important;
+            border-right: 4px solid #2fadde;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+        }
+        
+        /* ستايل صف المجموع الأخضر */
+        .total-row {
+            background-color: #edfcf2;
+            color: #219653;
+        }
+        .total-row td {
+            color: #219653 !important;
+            font-weight: bold !important;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="ministry-title">وزارة التربية والتعليم</div>
+    <h2>استعلام عن نتيجة الشهادة الإعدادية</h2>
+    
+    <input type="text" id="seatingNumber" placeholder="أدخل رقم الجلوس">
+    <br>
+    <button onclick="checkResult()">عرض النتيجة</button>
+
+    <!-- الحاوية الكبيرة للجدول بالستايل الجديد -->
+    <div class="result-wrapper" id="resultWrapper">
+        <table class="main-table">
+            <!-- بيانات الطالب الثابتة والمتحركة -->
+            <tr>
+                <td class="value-cell" id="studentName">-</td>
+                <td class="label-cell">اسم الطالب</td>
+            </tr>
+            <tr>
+                <td class="value-cell">حلوان</td>
+                <td class="label-cell">الإدارة</td>
+            </tr>
+            <tr>
+                <td class="value-cell">المستقبل 3 الرسمية لغات</td>
+                <td class="label-cell">المدرسة</td>
+            </tr>
+            
+            <!-- رأس جدول الدرجات المضاف ديناميكياً -->
+            <tbody id="dynamicScores">
+                <!-- الدرجات هتنزل هنا بالجاوا سكريبت -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+if (!localStorage.getItem('attemptsCount')) {
+    localStorage.setItem('attemptsCount', '0');
+}
+if (!localStorage.getItem('usedGroupNumbers')) {
+    localStorage.setItem('usedGroupNumbers', JSON.stringify([]));
+}
+
+function checkResult() {
+    var seatingNum = document.getElementById("seatingNumber").value.trim();
+    var wrapper = document.getElementById("resultWrapper");
+    var nameSpan = document.getElementById("studentName");
+    var tbody = document.getElementById("dynamicScores");
+    
+    var attempts = parseInt(localStorage.getItem('attemptsCount'));
+    var usedGroupNumbers = JSON.parse(localStorage.getItem('usedGroupNumbers'));
+
+    if(seatingNum === "") {
+        alert("من فضلك أدخل رقم الجلوس أولاً");
+        return;
+    }
+
+    var فرح_جروب = ["259080", "259081", "259082", "259083", "259084", "259085", "259086", "259089", "259090", "259091"];
+
+    if (attempts >= 2) {
+        alert("فشل المحاولة! لقد استهلكت أقصى عدد مسموح به لرؤية نتائج مختلفة.");
+        wrapper.style.display = "none";
+        return;
+    }
+
+    if (فرح_جروب.includes(seatingNum)) {
+        if (usedGroupNumbers.includes(seatingNum)) {
+            alert("انتهت المحاولات المتوفرة لهذا الرقم!");
+            wrapper.style.display = "none";
+            return;
+        }
+    }
+
+    var studentData = null;
+
+    if (seatingNum === "259088") {
+        studentData = {
+            name: "كنزي محمد سيد",
+            scores: [
+                {m: "درجات المواد الدراسية", d: "", isHeader: true},
+                {m: "اللغة العربية", d: "74"},
+                {m: "الدراسات الاجتماعية", d: "57"},
+                {m: "اللغة الإنجليزية", d: "38"},
+                {m: "الرياضيات", d: "53"},
+                {m: "العلوم", d: "35"},
+                {m: "المجموع الكلي", d: "257 درجة", isTotal: true},
+                {m: "مواد لا تضاف للمجموع", d: "", isHeader: true},
+                {m: "لغة أجنبية أولى", d: "36"},
+                {m: "لغة أجنبية ثانية", d: "35"},
+                {m: "التربية الدينية", d: "38"},
+                {m: "الحاسب الآلي", d: "15"},
+                {m: "التربية الفنية", d: "34"}
+            ]
+        };
+    } 
+    else if (seatingNum === "259089") {
+        studentData = {
+            name: "كنزي عثمان عمر",
+            scores: [
+                {m: "درجات المواد الدراسية", d: "", isHeader: true},
+                {m: "اللغة العربية", d: "70"},
+                {m: "الدراسات الاجتماعية", d: "52"},
+                {m: "اللغة الإنجليزية", d: "33"},
+                {m: "الرياضيات", d: "50"},
+                {m: "العلوم", d: "30"},
+                {m: "المجموع الكلي", d: "235 درجة", isTotal: true},
+                {m: "مواد لا تضاف للمجموع", d: "", isHeader: true},
+                {m: "لغة أجنبية أولى", d: "32"},
+                {m: "لغة أجنبية ثانية", d: "35"},
+                {m: "التربية الدينية", d: "35"},
+                {m: "الحاسب الآلي", d: "15"},
+                {m: "التربية الفنية", d: "34"}
+            ]
+        };
+    } 
+    else if (seatingNum === "259087") {
+        studentData = {
+            name: "لجين أشرف عبد الله",
+            scores: [
+                {m: "درجات المواد الدراسية", d: "", isHeader: true},
+                {m: "اللغة العربية", d: "74"},
+                {m: "الدراسات الاجتماعية", d: "56"},
+                {m: "اللغة الإنجليزية", d: "36"},
+                {m: "الرياضيات", d: "51"},
+                {m: "العلوم", d: "35"},
+                {m: "المجموع الكلي", d: "252 درجة", isTotal: true},
+                {m: "مواد لا تضاف للمجموع", d: "", isHeader: true},
+                {m: "لغة أجنبية أولى", d: "35"},
+                {m: "لغة أجنبية ثانية", d: "35"},
+                {m: "التربية الدينية", d: "36"},
+                {m: "الحاسب الآلي", d: "15"},
+                {m: "التربية الفنية", d: "34"}
+            ]
+        };
+    } 
+    else if (فرح_جروب.includes(seatingNum)) {
+        studentData = {
+            name: "فرح أحمد سليمان",
+            scores: [
+                {m: "درجات المواد الدراسية", d: "", isHeader: true},
+                {m: "اللغة العربية", d: "70"},
+                {m: "الدراسات الاجتماعية", d: "55"},
+                {m: "اللغة الإنجليزية", d: "35"},
+                {m: "الرياضيات", d: "50"},
+                {m: "العلوم", d: "33"},
+                {m: "المجموع الكلي", d: "246 درجة", isTotal: true},
+                {m: "مواد لا تضاف للمجموع", d: "", isHeader: true},
+                {m: "لغة أجنبية أولى", d: "35"},
+                {m: "لغة أجنبية ثانية", d: "30"},
+                {m: "التربية الدينية", d: "35"},
+                {m: "الحاسب الآلي", d: "14"},
+                {m: "التربية الفنية", d: "35"}
+            ]
+        };
+        usedGroupNumbers.push(seatingNum);
+        localStorage.setItem('usedGroupNumbers', JSON.stringify(usedGroupNumbers));
+    } 
+    else {
+        alert("رقم الجلوس غير صحيح!");
+        wrapper.style.display = "none";
+        return;
+    }
+
+    attempts += 1;
+    localStorage.setItem('attemptsCount', attempts.toString());
+
+    // تحديث اسم الطالب في الجدول العلوي
+    nameSpan.innerText = studentData.name;
+    tbody.innerHTML = ""; 
+
+    // بناء درجات المواد وتطبيق كلاسات الشكل الجديد
+    studentData.scores.forEach(function(row) {
+        var tr = document.createElement("tr");
+        
+        if (row.isHeader) {
+            tr.innerHTML = `<td colspan="2" class="section-header">${row.m}</td>`;
+        } else if (row.isTotal) {
+            tr.className = "total-row border-sep";
+            tr.innerHTML = `<td>${row.d}</td><td>${row.m}</td>`;
+        } else {
+            tr.className = "border-sep";
+            tr.innerHTML = `<td>${row.d}</td><td>${row.m}</td>`;
+        }
+        tbody.appendChild(tr);
+    });
+
+    // إظهار الكارت بالكامل
+    wrapper.style.display = "block";
+}
+</script>
+
+</body>
+  </html>
